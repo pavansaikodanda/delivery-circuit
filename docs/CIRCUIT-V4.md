@@ -103,6 +103,12 @@ and every script that served them. No Claude, Jira or Slack calls from CI.
 
 Removed: `arch-approve-design`, `arch-review-pr`, `qa-push-tests`, `qa-review-testplan` (folded into the ones above).
 
+Helper skills from the `mattpocock-skills` plugin (github.com/mattpocock/skills, MIT) are called at one step each:
+`grilling` and `to-questionnaire` (arch-design), `tdd` and `pr` (dev-start-story), `diagnosing-bugs` (dev-fix),
+`wizard` (circuit-bootstrap), `retro` (sprint retro). `arch-jira-push` adapts `to-tickets` (vertical-slice stories)
+and `dev-review-pr` adapts `code-review` (standards + spec axes). Install:
+`claude plugin install mattpocock-skills@claude-plugins-official`. Without it those steps are done by hand.
+
 ## 6. What AI may never do (guard hook)
 
 - Push to or force-push `sprint/*`, `dev`, `sit`, `uat`, `main`; delete those branches.

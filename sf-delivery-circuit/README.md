@@ -40,6 +40,14 @@ See the [repository README](../README.md) for the full picture: the flow, the br
 Removed in v4: `arch-approve-design`, `arch-review-pr`, `qa-push-tests`, `qa-review-testplan`, and the workflows
 `design-gate`, `persona-gates`, `fix-router`, `deploy-prod`.
 
+## Helper skills
+
+Helper skills from the `mattpocock-skills` plugin (github.com/mattpocock/skills, MIT) are called at one step each:
+`grilling` and `to-questionnaire` (arch-design), `tdd` and `pr` (dev-start-story), `diagnosing-bugs` (dev-fix),
+`wizard` (circuit-bootstrap), `retro` (sprint retro). `arch-jira-push` adapts `to-tickets` (vertical-slice stories)
+and `dev-review-pr` adapts `code-review` (standards + spec axes). Install:
+`claude plugin install mattpocock-skills@claude-plugins-official`. Without it those steps are done by hand.
+
 ## Where things live (v4)
 
 | What | Where |
