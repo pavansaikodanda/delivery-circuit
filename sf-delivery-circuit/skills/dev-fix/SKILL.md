@@ -18,7 +18,9 @@ DEV alias: `build.config.yml` → `salesforce.dev_alias` (default `dev`), writte
    `test-cases/`) / environment (sandbox down, expired `SFDX_AUTH_URL`: tell a lead) / review comment you disagree
    with (reply on the PR with the reason; never silently ignore).
 4. **Fix** code defects: `gh pr checkout <n>`, `git pull`; smallest change that fixes it. Never weaken a test,
-   assertion, rule or security check.
+   assertion, rule or security check. When the cause is not obvious (an Apex test failing for an unclear reason, a
+   QA defect, a limit exception, something flaky), run the `diagnosing-bugs` skill (the `mattpocock-skills` plugin): reproduce
+   it, form hypotheses, prove the cause, then fix, and add a test that fails without the fix.
 5. **Prove:** the failing command locally, then
    `sf project deploy validate --source-dir force-app --target-org <dev> --test-level RunSpecifiedTests --tests <classes>`.
 6. **Push:** commit `<KEY> fix: <what>`, `git push`. Reply to each CodeRabbit comment you addressed (what changed).

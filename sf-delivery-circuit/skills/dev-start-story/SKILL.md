@@ -28,12 +28,16 @@ Show the user, then wait for an OK:
 - **Approach:** per change row (EXISTS reuse / EXTEND / CHANGE / REBUILD / NEW) what you will do; reuse first
   (search `force-app/` and `<dev>`).
 - **Files:** each file under `force-app/` to add or change, with a reason.
-- **Tests:** Apex test classes/methods and LWC Jest per acceptance criterion; bulk (201+) and negative cases; the
-  QA suite `test-cases/<KEY>.sf-tests.yaml` if QA has added it.
+- **Tests:** the **seams** you will test at (public boundaries: a service method, the trigger's behaviour on insert/
+  update, an LWC's public API), one line each on what it catches; Apex test classes/methods and LWC Jest per
+  acceptance criterion; bulk (201+) and negative cases; the QA suite `test-cases/<KEY>.sf-tests.yaml` if QA has
+  added it.
 - **Risks:** data, permissions, deletions, other stories touching the same files.
 
 ## 4. Build
-1. Implement the plan. Follow `CLAUDE.md` (sharing, CRUD/FLS, bulk, trigger → handler → service → selector).
+1. Implement the plan **test-first**: run the `tdd` skill (the `mattpocock-skills` plugin) at the agreed seams, one acceptance
+   criterion at a time (red → green → refactor). Expected values come from the acceptance criteria, never recomputed
+   the way the code does. Follow `CLAUDE.md` (sharing, CRUD/FLS, bulk, trigger → handler → service → selector).
 2. Prove it: `npm run lint` and `npx jest` if present;
    `sf project deploy validate --source-dir force-app --target-org <dev> --test-level RunSpecifiedTests --tests <classes>`.
    To click through it, `sf project deploy start --source-dir force-app --target-org <dev>` is allowed (DEV only).
@@ -42,7 +46,10 @@ Show the user, then wait for an OK:
 ## 5. PR
 1. Existing PR for the branch (`gh pr list --head feature/<KEY>-<slug> --json number,url`)? Update its body if the
    plan changed and stop here.
-2. Write `.ai/pr-<KEY>.md`: Jira link, design page link, the plan (Approach, Files, Tests, Risks), validation result.
+2. Write `.ai/pr-<KEY>.md` with the `pr` skill's sections (the `mattpocock-skills` plugin): **Summary** (what changed, a short
+   tree of the files), **Evidence** (the validate/test output before → after), **Merge Danger** (door: one-way, e.g.
+   a field deleted or data changed, or two-way; blast radius). Add: Jira link, design page link, the plan (Approach,
+   Files, Tests, Risks). Leads read this at sprint review.
 3. `gh pr create --base sprint/<name> --head feature/<KEY>-<slug> --title "<KEY> <summary>" --body-file .ai/pr-<KEY>.md`
 4. `gh pr merge <n> --auto --squash` (merges only after `scan` passes and CodeRabbit or a lead approves).
 5. **Report:** PR link. Next: `scan` runs, then CodeRabbit reviews. Failures or change requests → `dev-fix <n>`.

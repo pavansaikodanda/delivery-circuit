@@ -104,9 +104,7 @@ One GitHub Environment per row of `environments`: `qa`, `dev`, `sit`, `uat`, `pr
    `gh api -X PUT repos/$ORG/$REPO/environments/production --input <copy>` and allow branch `main`:
    `gh api -X POST repos/$ORG/$REPO/environments/production/deployment-branch-policies -f name=main -f type=branch`.
    Required reviewers = `leads`, prevent self-review on.
-   VERIFY on the first `uat → main` PR: its `scan` validates against `production` and needs the secret. If GitHub
-   refuses the job because of the branch rule, also allow `uat` (the promotion PR's head) and note it in
-   build-state.md; every such scan then waits for a lead's approval as well.
+   PR scans into `main` validate against `uat`, so `production` is only used by `deploy.yml` on `main`.
 3. **HC-2, the admin, in their own terminal (never through Claude):** log in to each org with a dedicated CI user
    (`sf org login web --alias <alias>`), then for each environment:
    ```bash
@@ -114,7 +112,10 @@ One GitHub Environment per row of `environments`: `qa`, `dev`, `sit`, `uat`, `pr
      | gh secret set SFDX_AUTH_URL --env <env> --repo $ORG/$REPO
    ```
    (`gh secret set` reads the value from stdin; nothing is echoed or saved.) Claude does not run this, does not see
-   the output and does not ask for it. A sandbox refresh or the CI user's password policy can invalidate the URL:
+   the output and does not ask for it. To make B4-B6 easier for the admin, offer to generate a guided script with the
+   `wizard` skill (the `mattpocock-skills` plugin): one stage per environment (log in, pipe the URL into
+   `gh secret set`), plus the team, CodeRabbit and auto-merge stages, each with the exact URL to open. Save it as
+   `.ai/setup-wizard.sh` (gitignored); the **admin** runs it in their own terminal; Claude never runs it. A sandbox refresh or the CI user's password policy can invalidate the URL:
    repeat this step for that environment.
 4. Record in build-state.md which alias/user feeds which environment (names only).
 
@@ -158,7 +159,10 @@ Verify: from a Claude session the Atlassian MCP reads a Jira issue and lists the
 Each person: the Delivery Circuit VS Code extension and this plugin (`/plugin marketplace add <org>/<plugin-repo>`,
 `/plugin install sf-delivery-circuit@<marketplace>`), `gh auth login`, `sf org login web --alias <dev_alias>` (their
 own DEV org; nobody but the admin in B5 needs sandbox CI users), `claude` signed in, `/mcp` sign-ins. Nobody's laptop
-needs the production alias for the circuit.
+needs the production alias for the circuit. Also install the helper skills the circuit skills call (`grilling`,
+`to-questionnaire`, `tdd`, `diagnosing-bugs`, `pr`, `wizard`, `retro`):
+`claude plugin install mattpocock-skills@claude-plugins-official` (MIT, updates itself). Without it the circuit
+still works; those steps are done by hand.
 
 ## B10 Dry run (HC-7)
 One made-up change through the whole ladder, people acting at every step:
