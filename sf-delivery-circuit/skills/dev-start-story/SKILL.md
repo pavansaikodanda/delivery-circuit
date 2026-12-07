@@ -1,6 +1,6 @@
 ---
 name: dev-start-story
-description: Developer builds a Ready for Dev Jira story - branches feature/<KEY>-<slug> from the current sprint branch, plans from the story's change rows and acceptance criteria, builds, validates against the developer's own DEV org, pushes, opens the PR into the sprint branch with the plan in the PR body and turns on auto-merge. Use with a story key ("start ACME-12"); "<KEY> build" continues an existing branch.
+description: Developer builds a Ready for Dev Jira story - own worktree on feature/<KEY>-<slug> from the current sprint branch, a task-by-task plan from the story's change rows and acceptance criteria, test-first build (a fresh sub-agent per task with a spec and quality review after each on bigger stories), fresh verification evidence, then the PR into the sprint branch with auto-merge on. Use with a story key ("start ACME-12"); "<KEY> build" continues an existing branch.
 ---
 
 # Developer: plan, build and open the PR
@@ -8,48 +8,70 @@ description: Developer builds a Ready for Dev Jira story - branches feature/<KEY
 Persona: **Developer**. Input: `$ARGUMENTS` = `<KEY>` [`--sprint <name>`], or `<KEY> build` to continue work on an
 existing branch/PR. Conventions: `circuit` skill. DEV alias: `build.config.yml` → `salesforce.dev_alias` (default
 `dev`); written `<dev>` below. You deploy to `<dev>` only, never anywhere else.
+Plan, sub-agent build, verification and isolation steps adapt `writing-plans`, `subagent-driven-development`,
+`verification-before-completion` and `using-git-worktrees` from github.com/obra/superpowers (MIT).
 
 ## 1. Check
 1. Logins: `gh auth status`, `sf org display --target-org <dev>`, Atlassian MCP. Missing → name it and stop.
 2. Story (`getJiraIssue <KEY>`): status **Ready for Dev** (or In Progress when continuing). Otherwise stop: "The
-   scrum team moves <KEY> to Ready for Dev in refinement." Not Story 00 and Story 00 not Done → stop.
+   scrum team moves <KEY> to Ready for Dev in refinement." Its **Blocked by** stories (Story 00 first) must be Done.
 3. Read the story's Design link (the page), its **Changes** rows and **Acceptance criteria**, the page's Decisions,
    and linked test cases. If they contradict each other, stop and list the questions.
 
-## 2. Branch
+## 2. Branch, in its own worktree
 - Sprint branch: `--sprint <name>` → `sprint/<name>`; else the newest remote one:
   `git fetch origin && git for-each-ref --sort=-committerdate --format='%(refname:lstrip=3)' 'refs/remotes/origin/sprint/*' | head -1`.
   None → stop: "No sprint branch; a lead creates sprint/<name>."
-- `git switch -c feature/<KEY>-<slug> origin/sprint/<name>` (slug: 3-5 words of the summary, lowercase, hyphens).
-  If the branch exists (or `build`), `git switch` to it and `git pull`.
+- Already in a worktree for this story (`git rev-parse --git-dir` differs from `--git-common-dir`, and the branch is
+  `feature/<KEY>-*`)? Use it. Otherwise give the story its own worktree so a fix on another story never mixes in:
+  `git worktree add ../<repo>-<KEY> -b feature/<KEY>-<slug> origin/sprint/<name>` (slug: 3-5 words of the summary,
+  lowercase, hyphens) and work there. Branch exists (or `build`): `git worktree add ../<repo>-<KEY> feature/<KEY>-<slug>`
+  and `git pull`. If the person prefers one folder, `git switch` instead.
 
-## 3. Plan (goes in the PR body; no plan files)
-Show the user, then wait for an OK:
+## 3. Plan as tasks
+Write `.ai/plan-<KEY>.md` (gitignored) for an engineer who has never seen this org, then show it and wait for an OK:
 - **Approach:** per change row (EXISTS reuse / EXTEND / CHANGE / REBUILD / NEW) what you will do; reuse first
   (search `force-app/` and `<dev>`).
-- **Files:** each file under `force-app/` to add or change, with a reason.
-- **Tests:** the **seams** you will test at (public boundaries: a service method, the trigger's behaviour on insert/
-  update, an LWC's public API), one line each on what it catches; Apex test classes/methods and LWC Jest per
-  acceptance criterion; bulk (201+) and negative cases; the QA suite `test-cases/<KEY>.sf-tests.yaml` if QA has
-  added it.
+- **Files:** each file under `force-app/` to add or change, one responsibility each, with a reason.
+- **Seams:** the public boundaries you test at (a service method, the trigger's behaviour on insert/update, an LWC's
+  public API), one line each on what it catches.
+- **Tasks**, small (minutes, not hours), each one self-contained and in build order:
+  `Task n: <name>` → files · the failing test first (class.method or Jest test, which acceptance criterion) · the
+  code change · the exact command that proves it (`sf apex run test --class-names <T> --target-org <dev>` or
+  `npx jest <file>`) and its expected result.
 - **Risks:** data, permissions, deletions, other stories touching the same files.
 
-## 4. Build
-1. Implement the plan **test-first**: run the `tdd` skill (the `mattpocock-skills` plugin) at the agreed seams, one acceptance
-   criterion at a time (red → green → refactor). Expected values come from the acceptance criteria, never recomputed
-   the way the code does. Follow `CLAUDE.md` (sharing, CRUD/FLS, bulk, trigger → handler → service → selector).
-2. Prove it: `npm run lint` and `npx jest` if present;
-   `sf project deploy validate --source-dir force-app --target-org <dev> --test-level RunSpecifiedTests --tests <classes>`.
-   To click through it, `sf project deploy start --source-dir force-app --target-org <dev>` is allowed (DEV only).
-3. Commit `<KEY> <what>`; `git push -u origin feature/<KEY>-<slug>`.
+## 4. Build, test-first
+- Every task: red → green → refactor (the `tdd` skill from the `mattpocock-skills` plugin, at the agreed seams).
+  Expected values come from the acceptance criteria, never recomputed the way the code does. Follow `CLAUDE.md`
+  (sharing, CRUD/FLS, bulk, trigger → handler → service → selector).
+- **3 or more tasks:** run them one at a time, each with a **fresh implementer sub-agent** given only that task, the
+  story's acceptance criteria and the files it needs (not this session's history). After each task, a separate
+  **review sub-agent** checks it on two points: spec (does exactly what the task and its acceptance criterion ask,
+  nothing more) and quality (`CLAUDE.md` rules, real assertions). Fix what it finds before the next task.
+- Keep going without checking in between tasks. Stop and ask only for: something irreversible or destructive, a
+  security-sensitive change, anything outside this worktree (push to a shared branch, a deploy beyond `<dev>`), or
+  a plan so wrong that every way forward is a guess. Record other judgement calls in the plan file as
+  `Ruling: <decision> - <why> - <cost if wrong>` and list them in the PR.
+- Commit after each green task: `<KEY> <task>`.
 
-## 5. PR
-1. Existing PR for the branch (`gh pr list --head feature/<KEY>-<slug> --json number,url`)? Update its body if the
-   plan changed and stop here.
-2. Write `.ai/pr-<KEY>.md` with the `pr` skill's sections (the `mattpocock-skills` plugin): **Summary** (what changed, a short
-   tree of the files), **Evidence** (the validate/test output before → after), **Merge Danger** (door: one-way, e.g.
-   a field deleted or data changed, or two-way; blast radius). Add: Jira link, design page link, the plan (Approach,
-   Files, Tests, Risks). Leads read this at sprint review.
+## 5. Verify: evidence before "done"
+Never say it works, passes or is done without running the proof **in this step** and reading its output:
+1. `npm run lint` and `npx jest` if present.
+2. `sf project deploy validate --source-dir force-app --target-org <dev> --test-level RunSpecifiedTests --tests <classes>`;
+   read the result: 0 failures, coverage of touched classes at least 85%.
+3. Every acceptance criterion maps to a passing test (list them).
+4. Optional click-through: `sf project deploy start --source-dir force-app --target-org <dev>` (DEV only).
+Anything red → back to step 4. Then `git push -u origin feature/<KEY>-<slug>`.
+
+## 6. PR
+1. Existing PR for the branch (`gh pr list --head feature/<KEY>-<slug> --json number,url`)? Update its body and stop.
+2. Write `.ai/pr-<KEY>.md` with the `pr` skill's sections (the `mattpocock-skills` plugin): **Summary** (what changed, a
+   short tree of the files), **Evidence** (the step 5 output, pasted, not described), **Merge Danger** (door: one-way,
+   e.g. a field deleted or data changed, or two-way; blast radius). Add: Jira link, design page link, the plan
+   (Approach, Files, Tasks done), Rulings. Leads read this at sprint review.
 3. `gh pr create --base sprint/<name> --head feature/<KEY>-<slug> --title "<KEY> <summary>" --body-file .ai/pr-<KEY>.md`
-4. `gh pr merge <n> --auto --squash` (merges only after `scan` passes and CodeRabbit or a lead approves).
-5. **Report:** PR link. Next: `scan` runs, then CodeRabbit reviews. Failures or change requests → `dev-fix <n>`.
+4. `gh pr merge <n> --auto --squash` (merges only after `scan` passes, CodeRabbit has no open change requests and a
+   developer or lead approves).
+5. **Report:** PR link. Next: `scan` runs, then CodeRabbit reviews. Failures or comments → `dev-fix <n>`. When it is
+   merged, remove the worktree: `git worktree remove ../<repo>-<KEY>`.

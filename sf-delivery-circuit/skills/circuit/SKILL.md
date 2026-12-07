@@ -117,6 +117,11 @@ Small general skills the circuit skills call at one step each. Missing plugin â†
 `arch-jira-push` (vertical slices) and `dev-review-pr` (standards + spec review) adapt ideas from `to-tickets` and
 `code-review` in github.com/mattpocock/skills, because those two expect a GitHub-issues tracker and ours is Jira.
 
+The Developer flow also adapts github.com/obra/superpowers (MIT; not installed as a plugin, because its start-up hook
+forces skill lookups before every reply): `dev-start-story` uses its task-by-task plans, a fresh sub-agent per task
+with a spec + quality review after each, evidence before "done" and one worktree per story; `dev-fix` treats review
+comments as claims to verify (`receiving-code-review`).
+
 ## Sprint retro
 
 At the retro a lead runs `retro` over the sprint's AI sessions. Mechanical problems (a banned pattern, a missed

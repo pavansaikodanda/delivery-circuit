@@ -109,6 +109,10 @@ Helper skills from the `mattpocock-skills` plugin (github.com/mattpocock/skills,
 and `dev-review-pr` adapts `code-review` (standards + spec axes). Install:
 `claude plugin install mattpocock-skills@claude-plugins-official`. Without it those steps are done by hand.
 
+The Developer skills also adapt github.com/obra/superpowers (MIT): task-by-task plans, a fresh sub-agent per task
+with a spec + quality review after each, evidence before "done", one worktree per story (`dev-start-story`), and
+review comments treated as claims to verify (`dev-fix`). Superpowers is not installed as a plugin.
+
 ## 6. What AI may never do (guard hook)
 
 - Push to or force-push `sprint/*`, `dev`, `sit`, `uat`, `main`; delete those branches.

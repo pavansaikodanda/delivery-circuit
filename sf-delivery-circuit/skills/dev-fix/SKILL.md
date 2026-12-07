@@ -17,12 +17,18 @@ DEV alias: `build.config.yml` → `salesforce.dev_alias` (default `dev`), writte
 3. **Classify** each item: code defect (you fix) / test case or suite problem (tell QA; do not edit
    `test-cases/`) / environment (sandbox down, expired `SFDX_AUTH_URL`: tell a lead) / review comment you disagree
    with (reply on the PR with the reason; never silently ignore).
+   **Review comments (CodeRabbit or a person) are claims to check, not orders** (after `receiving-code-review` in
+   github.com/obra/superpowers, MIT): restate each in your own words; check it against this codebase and org
+   (is the "problem" real here? does the suggestion break something else, a governor limit, an existing caller?);
+   then either fix it or reply with the technical reason it does not apply. No "Great point!" replies and no blind
+   changes; ask when a comment is unclear. One comment at a time, each with its test.
 4. **Fix** code defects: `gh pr checkout <n>`, `git pull`; smallest change that fixes it. Never weaken a test,
    assertion, rule or security check. When the cause is not obvious (an Apex test failing for an unclear reason, a
    QA defect, a limit exception, something flaky), run the `diagnosing-bugs` skill (the `mattpocock-skills` plugin): reproduce
    it, form hypotheses, prove the cause, then fix, and add a test that fails without the fix.
-5. **Prove:** the failing command locally, then
-   `sf project deploy validate --source-dir force-app --target-org <dev> --test-level RunSpecifiedTests --tests <classes>`.
+5. **Prove, in this step, before saying it is fixed:** the failing command locally, then
+   `sf project deploy validate --source-dir force-app --target-org <dev> --test-level RunSpecifiedTests --tests <classes>`;
+   read the output (0 failures). Paste it in the PR comment; never describe a result you did not just see.
 6. **Push:** commit `<KEY> fix: <what>`, `git push`. Reply to each CodeRabbit comment you addressed (what changed).
    Auto-merge stays on; no other action needed.
 
