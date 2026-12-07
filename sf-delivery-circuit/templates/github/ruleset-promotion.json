@@ -2,24 +2,62 @@
   "name": "circuit-promotion",
   "target": "branch",
   "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["refs/heads/dev", "refs/heads/sit", "refs/heads/uat", "refs/heads/main"], "exclude": [] } },
+  "conditions": {
+    "ref_name": {
+      "include": [
+        "refs/heads/dev",
+        "refs/heads/sit",
+        "refs/heads/uat",
+        "refs/heads/main"
+      ],
+      "exclude": []
+    }
+  },
   "bypass_actors": [],
   "rules": [
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "pull_request", "parameters": {
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
         "required_approving_review_count": 1,
         "require_code_owner_review": false,
         "dismiss_stale_reviews_on_push": true,
-        "require_last_push_approval": true,
+        "require_last_push_approval": false,
         "required_review_thread_resolution": false,
         "required_reviewers": [
-          { "reviewer": { "id": "LEADS_TEAM_ID", "type": "Team" }, "file_patterns": ["*"], "minimum_approvals": 1 }
+          {
+            "reviewer": {
+              "id": "LEADS_TEAM_ID",
+              "type": "Team"
+            },
+            "file_patterns": [
+              "*"
+            ],
+            "minimum_approvals": 1
+          }
+        ],
+        "allowed_merge_methods": [
+          "merge"
         ]
-    } },
-    { "type": "required_status_checks", "parameters": {
-        "strict_required_status_checks_policy": true,
-        "required_status_checks": [ { "context": "scan" } ]
-    } }
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "required_status_checks": [
+          {
+            "context": "scan",
+            "integration_id": 15368
+          }
+        ],
+        "do_not_enforce_on_create": true
+      }
+    }
   ]
 }

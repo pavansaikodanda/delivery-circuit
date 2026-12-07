@@ -3,7 +3,7 @@ name: pr-checks
 #   resolve    base branch -> GitHub Environment + Apex test level (scripts/ci/env-for-branch.mjs, build.config.yml)
 #   scan       REQUIRED check: Code Analyzer, LWC Jest, check-only deploy + Apex tests against the target sandbox,
 #              logged in with that environment's SFDX_AUTH_URL (the only stored credential, never echoed).
-#   coderabbit feature/* PRs only, after scan passed: comments "@coderabbitai review" once per head commit
+#   coderabbit feature/* and hotfix/* PRs only, after scan passed: comments "@coderabbitai review" once per head commit
 #              (.coderabbit.yaml has auto_review disabled, so CodeRabbit reviews only green code).
 # Fork PRs: `scan` gets no environment and fails in its first step, so it never reaches a secret and never merges.
 # The environment map and env-for-branch.mjs are read from the BASE commit, so a PR cannot re-point its own target.
@@ -128,7 +128,7 @@ jobs:
   coderabbit:
     needs: scan
     if: >
-      startsWith(github.head_ref, 'feature/') && !github.event.pull_request.draft &&
+      (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'hotfix/')) && !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:

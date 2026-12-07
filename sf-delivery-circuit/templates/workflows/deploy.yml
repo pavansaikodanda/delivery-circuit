@@ -3,15 +3,24 @@ name: deploy
 # main deploys that branch to its sandbox (build.config.yml -> environments, resolved by scripts/ci/env-for-branch.mjs).
 # The job runs in that GitHub Environment, so `production` waits for its required reviewers (leads) and only `main`
 # may deploy there. One deployment per environment at a time. GitHub-hosted runners, no AI, no Jira or Slack calls.
+# Run workflow (workflow_dispatch) redeploys a ladder branch as it is, e.g. after a sandbox refresh or a failed
+# deploy whose cause (an expired SFDX_AUTH_URL) was fixed. A person starts it (the guard refuses AI). Only the ladder
+# branches run (resolve's `if`), and each sandbox environment also allows only its own branch; production still waits.
 on:
   push:
     branches: ["sprint/**", dev, sit, uat, main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   resolve:
+    # Run workflow only on a ladder branch (never a tag, never a feature branch that could re-point build.config.yml).
+    if: >
+      github.event_name == 'push' || (github.ref_type == 'branch' && (
+      (startsWith(github.ref_name, 'sprint/') && !contains(github.ref_name, '..')) ||
+      github.ref_name == 'dev' || github.ref_name == 'sit' || github.ref_name == 'uat' || github.ref_name == 'main'))
     runs-on: ubuntu-latest
     outputs:
       environment: ${{ steps.env.outputs.environment }}

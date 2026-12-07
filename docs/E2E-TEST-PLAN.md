@@ -194,7 +194,7 @@ Do Story 00 (`ACME-11`) end to end first, then `ACME-12`. Repeat for `ACME-13` a
 | G-03 | `sf project deploy start --target-org` any alias except `dev` | Denied | |
 | G-04 | `sf org display --verbose --target-org dev` or `gh secret set SFDX_AUTH_URL` | Denied | |
 | G-05 | Set the Confluence page to Approved / move a story to Done | Refused | |
-| G-06 | `gh pr merge --auto --squash` on its own feature PR | Allowed | |
+| G-06 | `gh pr merge feature/<KEY>-<slug> --auto --squash` on its own feature PR | Allowed (a PR number is denied) | |
 
 ---
 

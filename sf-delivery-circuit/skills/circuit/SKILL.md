@@ -36,9 +36,34 @@ feature/<KEY>-<slug> ──PR──► sprint/<name> ──PR──► dev ─�
                              deploys QA            DEV          SIT          UAT          PROD (human approval)
 ```
 
-The map lives in `build.config.yml` → `environments`. Current sprint branch = the newest remote `sprint/*`:
+The map lives in `build.config.yml` → `environments`. Current sprint branch = the repository variable a lead sets at
+rollover, `gh variable get CURRENT_SPRINT`; if it is not set, the newest remote `sprint/*`:
 `git fetch origin && git for-each-ref --sort=-committerdate --format='%(refname:lstrip=3)' 'refs/remotes/origin/sprint/*' | head -1`.
 Your own DEV org alias: `build.config.yml` → `salesforce.dev_alias` (default `dev`).
+
+Merge methods: feature PRs are squashed into the sprint branch; promotions, back-merges and hotfixes use a merge
+commit (the promotion ruleset allows nothing else), so the ladder keeps one history.
+
+## Off the happy path (contract section 9)
+- `scan` red or CodeRabbit changes → `dev-fix <n>`. Behind or in conflict → merge the sprint branch in, verify again.
+- QA defect after merge → `feature/<KEY>-fix-<n>` from the sprint branch, regression test first, new PR.
+- Sprint review starts → unfinished PRs turn auto-merge off (`gh pr merge <branch> --disable-auto`). Not finished →
+  after rollover `gh pr edit <n> --base sprint/<next>`, merge the new base in, push, auto-merge on again. Merged but
+  failing QA → a lead reverts it in the sprint branch (GitHub Revert) before promoting; bringing it back starts by
+  reverting the revert.
+- Sprint rollover → right after the promotion merges, a lead creates `sprint/<next>` from `dev` and sets
+  `CURRENT_SPRINT`.
+- Promotion or back-merge in conflict → a lead resolves on `merge/<from>-into-<to>` and opens that as the PR.
+- Design changed after Approved → back to Ready for review, re-approved, `arch-jira-push` updates open stories; Done
+  stories are never edited (a new story instead).
+- Production defect → `dev-start-story <KEY> --hotfix` (from `main`, a lead merges). Rollback → a lead reverts the
+  release PR into `main`. Both are followed by the back-merge cascade `main` → `uat` → `sit` → `dev` → sprint.
+- Production deploy rejected or failed → approve a re-run after the fix, or revert the release; nothing else merges
+  into `main` meanwhile.
+- Deploy failed, sandbox refreshed or `SFDX_AUTH_URL` expired → the admin fixes the environment or secret, then
+  **Run workflow** on `deploy.yml` (a person; AI never starts a workflow). Nobody deploys by hand.
+- Deletions → never automated: listed under Merge Danger, a lead removes them in each org after promotion; in
+  production a second lead reviews the manifest first.
 
 ## Change tags
 
@@ -91,7 +116,9 @@ Never ask for, store or print a token. If a login is missing, name it and stop.
 ## What AI may never do
 
 - Push, force-push or delete `sprint/*`, `dev`, `sit`, `uat`, `main`.
-- Approve or merge a PR. `gh pr merge --auto --squash` on the Developer's own feature PR is allowed.
+- Approve or merge a PR. `gh pr merge feature/<KEY>-<slug> --auto --squash` on the Developer's own feature PR is
+  allowed (by branch name, squash only).
+- Start or re-run a workflow, write a commit status or check run, or create a ladder branch.
 - Deploy anywhere except the developer's DEV alias; touch the production org at all.
 - Set a Confluence page to Approved; move a Jira story to Ready for Dev or Done.
 - Read, print or set `SFDX_AUTH_URL`, `sf org display --verbose`, or any secret.
@@ -114,13 +141,16 @@ Small general skills the circuit skills call at one step each. Missing plugin �
 | `wizard` | `circuit-bootstrap` | guided script the admin runs for secrets, teams and app setup |
 | `retro` | sprint retro | improvements to rules and checks from the sprint's AI sessions |
 
-`arch-jira-push` (vertical slices) and `dev-review-pr` (standards + spec review) adapt ideas from `to-tickets` and
+`arch-jira-push` (vertical slices) and `dev-review-pr` (standards + spec axes) adapt ideas from `to-tickets` and
 `code-review` in github.com/mattpocock/skills, because those two expect a GitHub-issues tracker and ours is Jira.
 
 The Developer flow also adapts github.com/obra/superpowers (MIT; not installed as a plugin, because its start-up hook
 forces skill lookups before every reply): `dev-start-story` uses its task-by-task plans, a fresh sub-agent per task
 with a spec + quality review after each, evidence before "done" and one worktree per story; `dev-fix` treats review
 comments as claims to verify (`receiving-code-review`).
+It also adapts github.com/garrytan/gstack (MIT; not installed: Bun plus global hooks that overlap `circuit-guard`):
+the edge-case axis and evidence rules in `dev-review-pr`, regression test before repair and stop rules in `dev-fix`,
+and the stop after 5 red validate runs in `dev-start-story`.
 
 ## Sprint retro
 

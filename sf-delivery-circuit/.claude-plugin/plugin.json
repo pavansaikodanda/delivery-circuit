@@ -1,8 +1,8 @@
 {
   "name": "sf-delivery-circuit",
-  "version": "0.1.0",
-  "description": "AI + Human Salesforce delivery circuit with Architect, Developer and Tester personas, human gates G1-G9, a persona guard hook, and a bootstrap that installs Spec Kit + spec-kit-sf + CI workflows into any SFDX repo.",
+  "version": "0.2.0",
+  "description": "AI + Human Salesforce delivery circuit (v4): design from transcript and org check, Jira stories, test-first build per story, PR checks with code scan and CodeRabbit, QA in the QA sandbox after merge into the sprint branch, and branch promotion sprint -> dev -> sit -> uat -> main. Includes a persona guard hook and a bootstrap for any SFDX repo.",
   "author": { "name": "Conscendo", "email": "maintainer@example.com" },
   "license": "UNLICENSED",
-  "keywords": ["salesforce", "spec-kit", "spec-kit-sf", "sdd", "personas", "jira", "github-actions", "sf-ai-tester"]
+  "keywords": ["salesforce", "confluence", "jira", "github-actions", "coderabbit", "personas", "sf-ai-tester"]
 }
