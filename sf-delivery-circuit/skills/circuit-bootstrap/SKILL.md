@@ -161,7 +161,7 @@ Each person: the Delivery Circuit VS Code extension and this plugin (`/plugin ma
 own DEV org; nobody but the admin in B5 needs sandbox CI users), `claude` signed in, `/mcp` sign-ins. Nobody's laptop
 needs the production alias for the circuit. Also install the helper skills the circuit skills call (`grilling`,
 `to-questionnaire`, `tdd`, `diagnosing-bugs`, `pr`, `wizard`, `retro`):
-`claude plugin install mattpocock-skills@claude-plugins-official` (MIT, updates itself). Without it the circuit
+`claude plugin marketplace add mattpocock/skills` then `claude plugin install mattpocock-skills@mattpocock` (MIT, updates itself). Without it the circuit
 still works; those steps are done by hand.
 
 ## B10 Dry run (HC-7)

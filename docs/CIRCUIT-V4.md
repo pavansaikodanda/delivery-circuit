@@ -107,7 +107,7 @@ Helper skills from the `mattpocock-skills` plugin (github.com/mattpocock/skills,
 `grilling` and `to-questionnaire` (arch-design), `tdd` and `pr` (dev-start-story), `diagnosing-bugs` (dev-fix),
 `wizard` (circuit-bootstrap), `retro` (sprint retro). `arch-jira-push` adapts `to-tickets` (vertical-slice stories)
 and `dev-review-pr` adapts `code-review` (standards + spec axes). Install:
-`claude plugin install mattpocock-skills@claude-plugins-official`. Without it those steps are done by hand.
+`claude plugin marketplace add mattpocock/skills` then `claude plugin install mattpocock-skills@mattpocock`. Without it those steps are done by hand.
 
 The Developer skills also adapt github.com/obra/superpowers (MIT): task-by-task plans, a fresh sub-agent per task
 with a spec + quality review after each, evidence before "done", one worktree per story (`dev-start-story`), and

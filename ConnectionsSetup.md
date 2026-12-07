@@ -57,7 +57,7 @@ Nobody logs in to production on a laptop, and nobody gives Claude a sandbox auth
 ---
 
 Also install the helper skills the circuit calls (grilling, tdd, pr, diagnosing-bugs, wizard, retro,
-to-questionnaire): `claude plugin install mattpocock-skills@claude-plugins-official`.
+to-questionnaire): `claude plugin marketplace add mattpocock/skills` then `claude plugin install mattpocock-skills@mattpocock`.
 
 ## 3. MCP sign-ins
 
