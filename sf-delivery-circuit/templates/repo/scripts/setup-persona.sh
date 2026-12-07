@@ -81,6 +81,8 @@ cat <<EOF
     - Slack: a workspace admin must allow the Slack MCP client. If /mcp cannot sign in to "slack", use the claude.ai
       Slack connector instead and start Claude without --strict-mcp-config.
     - claude -p and CI runs cannot do OAuth: sign in here, interactively, first.
+    - Helper skills the circuit calls (grilling, tdd, pr, diagnosing-bugs, wizard, retro, to-questionnaire):
+      claude plugin marketplace add mattpocock/skills && claude plugin install mattpocock-skills@mattpocock
 
 == 6. Acceptance test: as $P, run the first command of your persona
     architect -> /circuit-intake <source id from the extension's Sources page>

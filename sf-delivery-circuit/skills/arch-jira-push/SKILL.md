@@ -15,10 +15,14 @@ All writes go through the Atlassian MCP. Never set a story to Ready for Dev or D
    `project = <KEY> AND labels = "feature-<slug>" ORDER BY created ASC`. Match existing issues by summary.
 4. **Plan** and show it as a table before writing: `action (create / update / unchanged) | type | summary | change rows | ACs`.
    - Epic `<Feature name>`, description = design page link, labels `circuit`, `feature-<slug>`.
-   - Story 00 `<Feature name>: S00 Data model` (all shared objects, fields, permission sets), then
-     `<Feature name>: S01 ...` per outline line.
+   - Story 00 `<Feature name>: S00 Data model` (only the objects, fields and permission sets that **several** stories
+     need), then `<Feature name>: S01 ...` per outline line.
+   - **Vertical slices** (tracer bullets, after `to-tickets` in mattpocock/skills, MIT): every story cuts a narrow but
+     complete path through every layer it touches (field, automation, Apex, LWC, permission, test) and can be demoed
+     or verified on its own. Never split by layer ("all Apex", "all UI"). Too big for a few days → split into two
+     slices, not two layers. Each story states **Blocked by** (keys); Story 00 blocks the rest.
    - Each story description: **Design** (page link), **Changes** (its rows `Component | Type | Tag | Notes`),
-     **Acceptance criteria** (`AC1: Given ... When ... Then ...`, copied from the page). Labels `circuit`,
+     **Acceptance criteria** (`AC1: Given ... When ... Then ...`, copied from the page), **Blocked by**. Labels `circuit`,
      `feature-<slug>`. Parent = the epic.
 5. **Apply** after the user confirms: `createJiraIssue` for new ones, `editJiraIssue` for changed ones (keep labels
    people added), then a "Blocks" link from Story 00 to every other story (`createIssueLink`; skip if `getJiraIssue`

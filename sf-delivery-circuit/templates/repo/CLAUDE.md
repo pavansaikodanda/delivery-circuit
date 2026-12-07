@@ -22,6 +22,10 @@ Merging deploys. Nobody deploys by hand. Your own org is the DEV alias in `build
 - Tests: positive, negative, bulk; outcome assertions; `@TestSetup`; no `SeeAllData=true`; 85%+ on touched classes.
 - LWC: LDS / UI API before Apex; loading and error states; Jest for new components.
 
+## Evidence before "done"
+Never say something works, passes, is fixed or is done without running the command that proves it in that same step
+and reading its output (tests, `sf project deploy validate`, lint). Paste the output; do not describe it.
+
 ## Never
 - Push, force-push or delete `sprint/*`, `dev`, `sit`, `uat`, `main`. Approve or merge a PR (auto-merge on your own
   feature PR is fine).

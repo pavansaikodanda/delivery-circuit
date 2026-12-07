@@ -100,6 +100,34 @@ Never ask for, store or print a token. If a login is missing, name it and stop.
 
 The guard hook (`.claude/hooks/circuit-guard.mjs`) enforces the first five.
 
+## Helper skills (the `mattpocock-skills` plugin, MIT)
+
+Small general skills the circuit skills call at one step each. Missing plugin → do that step by hand.
+
+| Skill | Called from | For |
+|---|---|---|
+| `grilling` | `arch-design` | stress-test the design, one question at a time, before Ready for review |
+| `to-questionnaire` | `arch-design` | open questions only the client can answer → a questionnaire to send |
+| `tdd` | `dev-start-story` | test-first Apex/LWC at agreed seams |
+| `pr` | `dev-start-story` | PR body: Summary, Evidence, Merge Danger (door, blast radius) |
+| `diagnosing-bugs` | `dev-fix` | reproduce → hypothesise → prove → fix for unclear failures |
+| `wizard` | `circuit-bootstrap` | guided script the admin runs for secrets, teams and app setup |
+| `retro` | sprint retro | improvements to rules and checks from the sprint's AI sessions |
+
+`arch-jira-push` (vertical slices) and `dev-review-pr` (standards + spec review) adapt ideas from `to-tickets` and
+`code-review` in github.com/mattpocock/skills, because those two expect a GitHub-issues tracker and ours is Jira.
+
+The Developer flow also adapts github.com/obra/superpowers (MIT; not installed as a plugin, because its start-up hook
+forces skill lookups before every reply): `dev-start-story` uses its task-by-task plans, a fresh sub-agent per task
+with a spec + quality review after each, evidence before "done" and one worktree per story; `dev-fix` treats review
+comments as claims to verify (`receiving-code-review`).
+
+## Sprint retro
+
+At the retro a lead runs `retro` over the sprint's AI sessions. Mechanical problems (a banned pattern, a missed
+check) become checks: a Code Analyzer rule or a step in `pr-checks.yml`. Judgement calls become one line each in the
+"Retro rules" section of `CLAUDE.md` (newest first), through a normal PR into the sprint branch.
+
 ## Status of a feature or story
 
 Report each line as done / pending / blocked with links: design page status and open questions; epic and stories
