@@ -2,6 +2,11 @@
 
 **From a client call to a deployed Salesforce org. AI designs and builds; people decide.**
 
+[![Watch: how the Delivery Circuit works (2 min, with narration)](docs/media/delivery-circuit-explainer-poster.jpg)](docs/media/delivery-circuit-explainer.mp4)
+
+**[Watch the 2-minute explainer](docs/media/delivery-circuit-explainer.mp4)** (with narration): design, stories, build,
+checks, QA, the promotion ladder, the guard, and what happens when things go wrong.
+
 This repository holds a [Claude Code](https://claude.com/claude-code) plugin, `sf-delivery-circuit`, a VS Code
 extension, `delivery-circuit-extension`, and the guides for setting them up. Together they turn a client call into a
 Confluence design, Jira stories and test cases, Salesforce code on a pull request, and a deployment that climbs a
