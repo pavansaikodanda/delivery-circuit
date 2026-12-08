@@ -3,7 +3,8 @@
 // What AI may never do, whatever the persona, skill or prompt:
 //   - push to, force-push or delete sprint/*, dev, sit, uat, main (master)
 //   - approve or merge a PR (gh pr review --approve, gh pr merge without --auto, the gh api equivalents);
-//     `gh pr merge --auto` on the Developer's own feature/* PR is allowed: the rulesets still decide
+//     `gh pr merge feature/<KEY>-<slug> --auto --squash` on the Developer's own PR is allowed: the rulesets decide;
+//   - start or re-run a workflow, write commit statuses or check runs, create a ladder branch;
 //   - deploy anywhere except the developer's DEV alias (build.config.yml salesforce.dev_alias, default "dev");
 //     validate / --dry-run is allowed against DEV only; any command against the production alias is refused
 //   - set a Confluence page to Approved, or move a Jira story to Ready for Dev / Done
@@ -155,8 +156,11 @@ function checkGh(seg, cmd) {
     const s = seg + ' ';
     if (/\s--disable-auto(\s|$)/.test(s)) return;
     if (/\s--admin(\s|$)/.test(s)) deny('`gh pr merge --admin` bypasses the rulesets; merging is for people and auto-merge.');
-    if (!/\s--auto(\s|$)/.test(s)) deny('AI never merges a PR. Turn on auto-merge for your own feature PR (`gh pr merge --auto --squash`); the rulesets decide.');
-    // --auto: only for a feature/* PR. A number or URL is left to the rulesets; a branch name (or none) is checked here.
+    if (!/\s--auto(\s|$)/.test(s)) deny('AI never merges a PR. Turn on auto-merge for your own feature PR (`gh pr merge feature/<KEY>-<slug> --auto --squash`); the rulesets decide.');
+    // --auto: only for a feature/* PR, named by its branch (a number or URL could be a hotfix, promotion or back-merge
+    // PR), and only with --squash: the ladder branches accept merge commits only, so a squash auto-merge can land only
+    // in a sprint branch.
+    if (!/\s--squash(\s|$)/.test(s)) deny('auto-merge is allowed only as `gh pr merge feature/<KEY>-<slug> --auto --squash` (squash: into the sprint branch only).');
     const valueFlags = /^(-t|--subject|-b|--body|-F|--body-file|-A|--author-email|--match-head-commit|-R|--repo)$/;
     const w = words(seg).slice(3);
     let target;
@@ -165,18 +169,34 @@ function checkGh(seg, cmd) {
       if (!w[i].startsWith('-')) { target = w[i]; break; }
     }
     const head = target ?? currentBranch();
-    if (!/^\d+$/.test(head) && !/^https?:\/\//.test(head) && !/^feature\//.test(head)) {
-      deny(`auto-merge is allowed only on the Developer's own feature/* PR (got "${head}"). Promotion PRs are merged by the leads.`);
+    if (!/^feature\//.test(head)) {
+      deny(`auto-merge is allowed only on the Developer's own feature/* PR, named by its branch (got "${head}"). Hotfix, promotion and back-merge PRs are merged by the leads.`);
     }
   }
   if (/^gh\s+pr\s+review\b/.test(seg) && /(\s--approve|\s-a)(\s|=|$)/.test(seg + ' ')) deny('AI never approves a PR. CodeRabbit or a person approves.');
   if (/^gh\s+secret\s+set\b/.test(seg)) {
     deny('AI never sets secrets. A person runs `gh secret set SFDX_AUTH_URL --env <environment>` in their own terminal and pastes the value at the prompt.');
   }
-  if (/^gh\s+workflow\s+run\b/.test(seg) && /deploy/i.test(seg)) deny('deploys happen only by merging into an environment branch (deploy.yml); nobody runs them by hand.');
+  if (/^gh\s+variable\s+(set|delete)\b/.test(seg)) {
+    deny('AI never changes repository variables: CURRENT_SPRINT decides where every story branches. A lead sets it at rollover.');
+  }
+  if (/^gh\s+workflow\s+run\b/.test(seg) || /^gh\s+run\s+rerun\b/.test(seg)) {
+    deny('AI never starts or re-runs a workflow: a deploy run reaches a sandbox. Deploys happen by merging into an environment branch; a person uses Run workflow when a sandbox needs a redeploy.');
+  }
   if (/^gh\s+api\b/.test(seg)) {
     const body = ghApiBody(seg, cmd);
     const writes = WRITE_API.test(seg + ' ');
+    if (/\/actions\/workflows\/[^\s/]+\/dispatches\b|\/actions\/runs\/\d+\/(rerun|rerun-failed-jobs)\b|\/actions\/jobs\/\d+\/rerun\b/.test(seg)) {
+      deny('starting or re-running a workflow through the API is not allowed: a deploy run reaches a sandbox.');
+    }
+    if (/\/actions\/variables\b/.test(seg) && writes) deny('AI never changes repository variables (CURRENT_SPRINT is set by a lead).');
+    if (/\/statuses\/|\/check-runs\b|\/check-suites\b/.test(seg) && writes) {
+      deny('AI never writes commit statuses or check runs: the required `scan` check comes from GitHub Actions only.');
+    }
+    if (/\/git\/refs(["'\s?]|$)/.test(seg) && writes) {
+      const newRef = (body.match(/\bref=(?:refs\/heads\/)?([^\s"']+)/) || [])[1];
+      if (!newRef || PROTECTED(newRef)) deny('creating an environment branch (sprint/*, dev, sit, uat, main) is for the leads: a new sprint branch deploys to QA.');
+    }
     if (/\/pulls\/\d+\/merge\b|\/merges\b/.test(seg)) deny('merging through the API is not allowed. Use `gh pr merge --auto` on your feature PR.');
     if (/\/reviews\b/.test(seg) && /APPROVE/i.test(body)) deny('approving through the API is not allowed.');
     if (/\bgraphql\b/.test(seg)) {

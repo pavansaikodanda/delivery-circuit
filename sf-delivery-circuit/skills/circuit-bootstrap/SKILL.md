@@ -78,7 +78,9 @@ Branches are environments (contract section 3):
    for b in uat sit dev sprint/2026-S1; do gh api -X POST repos/$ORG/$REPO/git/refs -f ref=refs/heads/$b -f sha=$SHA; done
    ```
    If the guard refuses (these are protected names), the admin runs the same commands.
-2. Default branch stays `main`. Record the sprint branch in `build-state.md`; Developers branch features from it.
+2. Default branch stays `main`. The admin sets the repository variable that tells every skill which sprint branch
+   is current (the guard refuses AI): `gh variable set CURRENT_SPRINT --body sprint/<name>`. A lead updates it at
+   each rollover.
 
 Verify: `gh api repos/$ORG/$REPO/branches --jq '.[].name'` lists all five.
 
@@ -87,18 +89,25 @@ Verify: `gh api repos/$ORG/$REPO/branches --jq '.[].name'` lists all five.
    members from `people` (`gh api -X PUT orgs/$ORG/teams/<t>/memberships/<user> -f role=member`), repo access
    `push` for each team (`gh api -X PUT orgs/$ORG/teams/<t>/repos/$ORG/$REPO -f permission=push`).
 2. Labels (`gh label create <l> -R $ORG/$REPO --force`): `ai-generated`, `needs-fix` (the installer prints the list).
-3. Repo settings: auto-merge on, squash merge allowed, head branches deleted after merge:
-   `gh repo edit $ORG/$REPO --enable-auto-merge --enable-squash-merge --delete-branch-on-merge`.
+3. Repo settings: auto-merge on, squash merge (feature PRs) and merge commits (promotions and back-merges; the
+   promotion ruleset allows only those, so the ladder keeps one history) allowed, head branches deleted after merge
+   (protected ladder branches are never deleted):
+   `gh repo edit $ORG/$REPO --enable-auto-merge --enable-squash-merge --enable-merge-commit --delete-branch-on-merge`.
 4. Actions settings: Settings → Actions → General → Workflow permissions "Read repository contents and packages"
    (each job asks for more). Fork PR workflows: private repo, leave "Run workflows from fork pull requests" off;
    public repo, "Require approval for all external contributors". Fork PRs fail `scan` anyway and never get a secret.
 
-Verify: `gh api repos/$ORG/$REPO --jq '{allow_auto_merge, allow_squash_merge, delete_branch_on_merge}'` all true;
+Verify: `gh api repos/$ORG/$REPO --jq '{allow_auto_merge, allow_squash_merge, allow_merge_commit, delete_branch_on_merge}'` all true;
 teams and labels listed.
 
 ## B5 Environments and their SFDX_AUTH_URL (HC-2)
 One GitHub Environment per row of `environments`: `qa`, `dev`, `sit`, `uat`, `production`.
-1. Create them: `gh api -X PUT repos/$ORG/$REPO/environments/<env>` for the four sandboxes.
+1. Create them for the four sandboxes, each limited to its own branch, so no other branch (or a tag) can deploy
+   there even through Run workflow:
+   `gh api -X PUT repos/$ORG/$REPO/environments/<env> --input -` with
+   `{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}`, then
+   `gh api -X POST repos/$ORG/$REPO/environments/<env>/deployment-branch-policies -f name=<branch> -f type=branch`
+   with `qa` ← `sprint/*`, `dev` ← `dev`, `sit` ← `sit`, `uat` ← `uat`.
 2. `production`: resolve the leads team id (`gh api orgs/$ORG/teams/leads --jq .id`), put it into a copy of
    `templates/github/environment-production.json` (replace `"LEADS_TEAM_ID"` with the number), then
    `gh api -X PUT repos/$ORG/$REPO/environments/production --input <copy>` and allow branch `main`:
@@ -133,18 +142,26 @@ Verify: `gh secret list --env <env> -R $ORG/$REPO` shows `SFDX_AUTH_URL` (name a
 Verify: CodeRabbit appears under Settings → GitHub Apps; on the dry-run PR (B10) it reviews only after `scan`.
 
 ## B7 Rulesets (HC-5)
-1. Copy `templates/github/ruleset-promotion.json` and replace `"LEADS_TEAM_ID"` with the leads team id (number).
-2. Show both rulesets to the person:
+1. Copy `templates/github/ruleset-promotion.json` and `ruleset-sprint-create.json` and replace `"LEADS_TEAM_ID"`
+   with the leads team id (number).
+2. Show the three rulesets to the person:
+   - all: the required `scan` check must come from GitHub Actions (`integration_id` 15368), so nobody can post a fake
+     `scan` status; a new branch is not held back by a missing `scan` (`do_not_enforce_on_create`).
+   - `ruleset-sprint-create.json` (`refs/heads/sprint/*`): only the `leads` team may create a sprint branch (a new
+     sprint branch deploys to QA). It holds only the `creation` rule, so the leads' bypass covers nothing else.
+     VERIFY that the API accepts a Team bypass actor; if not, use the Maintain repository role and give only leads
+     that role.
    - `ruleset-sprint.json` (`refs/heads/sprint/*`): PR only, 1 human code-owner approval (CODEOWNERS: `developers`/`leads`;
      CodeRabbit's changes-requested still blocks), required check `scan`, no force-push, no deletion, no linear-history
      rule; auto-merge allowed.
    - `ruleset-promotion.json` (`dev`, `sit`, `uat`, `main`): PR only, 1 approval from the `leads` team, required
-     check `scan`, no force-push, no deletion. VERIFY the `required_reviewers` field of the pull_request rule
+     check `scan`, no force-push, no deletion, merge commits only, checks not strict (a promotion never needs
+     "update branch"). VERIFY the `required_reviewers` field of the pull_request rule
      (team-scoped reviewers); if the API rejects it, drop that field and require code-owner review with
      `* @<org>/leads` in CODEOWNERS on those branches instead.
 3. **HC-5:** the person confirms; then `gh api -X POST repos/$ORG/$REPO/rulesets --input <file>` for each.
 
-Verify: `gh api repos/$ORG/$REPO/rulesets --jq '.[].name'` lists `circuit-sprint` and `circuit-promotion`; a direct
+Verify: `gh api repos/$ORG/$REPO/rulesets --jq '.[].name'` lists `circuit-sprint`, `circuit-sprint-create` and `circuit-promotion`; a direct
 `git push` to `dev` is rejected.
 
 ## B8 Jira, Confluence, Atlassian MCP, Lucid (HC-6)
@@ -169,8 +186,9 @@ One made-up change through the whole ladder, people acting at every step:
 feature PR into `sprint/<name>` → `scan` green → `coderabbit` posts `@coderabbitai review` once (a second push gives
 a new marker for the new SHA, a re-run does not post twice) → CodeRabbit reviews → a developer approves → auto-merge → `deploy` to `qa`
 with a job summary → promotion PRs `sprint → dev → sit → uat → main`, each needing a lead and deploying its sandbox
-→ the `production` deploy waits for a lead's approval (approve it only if the change is safe, or reject it to end the
-dry run). Also check: a fork PR (or a PR from a branch whose base has no environment entry) fails `scan`.
+→ the `production` deploy waits for a lead's approval. Make the dry-run change harmless (a comment line) and approve
+it; then remove it with a second feature PR through the same ladder. Rejecting it would leave `main` ahead of
+production (contract section 9). Also check: a fork PR (or a PR from a branch whose base has no environment entry) fails `scan`.
 Tick each step in build-state.md; clean up the dry-run branches.
 
 ## Emergency stop

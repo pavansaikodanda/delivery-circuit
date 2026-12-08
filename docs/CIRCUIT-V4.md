@@ -60,7 +60,9 @@ Rules (rulesets created by `/circuit-bootstrap`):
 - `sprint/*`, `dev`, `sit`, `uat`, `main`: no direct pushes, PR only, required check `scan`, linear history off,
   no force-push, no deletion.
 - `sprint/*`: 1 human approval from a code owner (`developers` or `leads`, via CODEOWNERS; teams may raise it to 2). CodeRabbit is an extra layer: its review is required in practice because its "changes requested" blocks the merge, but its approval never replaces a person. Auto-merge allowed.
-- `dev`, `sit`, `uat`, `main`: 1 approval from the `leads` team (promotion = sprint review / release sign-off).
+- `dev`, `sit`, `uat`, `main`: 1 approval from the `leads` team (promotion = sprint review / release sign-off); merge
+  commits only, checks not strict (section 9).
+- `sprint/*` accepts squash (feature PRs) and merge commits (back-merges).
 - GitHub Environment `production`: required reviewers = `leads`, prevent self-review, branch `main` only.
 
 ## 4. CI
@@ -71,13 +73,15 @@ Rules (rulesets created by `/circuit-bootstrap`):
   environment's `SFDX_AUTH_URL` (`sf org login sfdx-url --sfdx-url-stdin`, never echoed) and
   `sf project deploy validate --source-dir force-app --test-level <test_level>`. Same-repo PRs only (fork PRs fail
   without running anything that touches secrets).
-- `coderabbit`: `needs: scan`, only for PRs whose head is `feature/*` (promotion PRs skip it). Posts
+- `coderabbit`: `needs: scan`, only for PRs whose head is `feature/*` or `hotfix/*` (promotion PRs skip it). Posts
   `@coderabbitai review` once per head commit with `GITHUB_TOKEN` (`pull-requests: write`). `.coderabbit.yaml` sets
   `auto_review.enabled: false`, so CodeRabbit reviews only after the scan passed, and `request_changes_workflow: true`.
 
 **`deploy.yml`** on `push` to the same branches: resolve the environment from the branch, `environment:` set to it
 (so production waits for its reviewers), log in with `SFDX_AUTH_URL`, `sf project deploy start --source-dir force-app
 --test-level <test_level>`, and write a job summary. One deployment per environment at a time (`concurrency`).
+**Run workflow** (`workflow_dispatch`) redeploys a ladder branch as it is, after a sandbox refresh or a fixed
+environment problem.
 
 Removed from v3: `design-gate.yml`, `persona-gates.yml`, `fix-router.yml`, `deploy-prod.yml`, the self-hosted runner
 and every script that served them. No Claude, Jira or Slack calls from CI.
@@ -93,9 +97,9 @@ and every script that served them. No Claude, Jira or Slack calls from CI.
 | `record-decision` | Architect | Appends a decision row (date, decision, who, why, source) to the design page |
 | `arch-jira-push` | Architect | Approved page → Jira epic + stories through the Atlassian MCP; idempotent (finds existing issues by label `feature-<slug>` and summary); Story 00 (shared data model) blocks the rest |
 | `dev-review-stories` | Developer | Reads stories + design, comments buildability, estimate and dependencies on each Jira story (refinement prep) |
-| `dev-start-story` | Developer | `<KEY>`: requires Ready for Dev; branch from the current sprint branch; plan in the PR body; build; local validate against the developer's DEV alias; push; `gh pr create --base sprint/<name>`; `gh pr merge --auto --squash` |
-| `dev-fix` | Developer | Reads failed `scan` logs and CodeRabbit comments on the PR, fixes, pushes |
-| `dev-review-plan`, `dev-review-pr` | Developer | Read-only second look at a PR before asking for review |
+| `dev-start-story` | Developer | `<KEY>`: requires Ready for Dev; own worktree on a branch from the current sprint branch; task-by-task plan; test-first build; validate against the developer's DEV alias with pasted evidence; PR into the sprint branch; `gh pr merge feature/<KEY>-<slug> --auto --squash`. `<KEY> --hotfix`: from `main`, PR into `main`, a lead merges |
+| `dev-fix` | Developer | Reads failed `scan` logs and CodeRabbit comments on a feature or hotfix PR; baseline, regression test first, smallest fix, proof; stops after 3 failed attempts |
+| `dev-review-plan`, `dev-review-pr` | Developer | Read-only second look at a PR before asking for review; `dev-review-pr` on three axes (standards, spec, edge cases) with evidence-backed BLOCKERs |
 | `qa-design-tests` | QA | Jira test cases from the acceptance criteria (linked to the story) |
 | `qa-add-tests` | QA | SF AI Tester suite `test-cases/<KEY>.sf-tests.yaml` from the Jira test cases, PR into the sprint branch |
 | `qa-explore` | QA | Exploratory run in the QA sandbox; results as a Jira comment |
@@ -113,10 +117,19 @@ The Developer skills also adapt github.com/obra/superpowers (MIT): task-by-task 
 with a spec + quality review after each, evidence before "done", one worktree per story (`dev-start-story`), and
 review comments treated as claims to verify (`dev-fix`). Superpowers is not installed as a plugin.
 
+From github.com/garrytan/gstack (MIT, also not installed: it needs Bun and adds global hooks that overlap the
+circuit guard): `dev-review-pr` gains an edge-case axis (bugs that pass CI and break in an org) and evidence rules
+(a BLOCKER needs file:line, trigger and trace); `dev-fix` writes the regression test before the repair and stops
+after repeated failures; `dev-start-story` stops after 5 red validate runs instead of looping.
+
 ## 6. What AI may never do (guard hook)
 
 - Push to or force-push `sprint/*`, `dev`, `sit`, `uat`, `main`; delete those branches.
 - Approve or merge a PR (`gh pr review --approve`, `gh pr merge` without `--auto`, the equivalent `gh api` calls).
+  Auto-merge only as `gh pr merge feature/<KEY>-<slug> --auto --squash` (a number or URL could be a hotfix,
+  promotion or back-merge PR; squash can land only in a sprint branch).
+- Start or re-run a workflow (`gh workflow run`, `gh run rerun`, the API equivalents), write commit statuses or
+  check runs, or create a ladder branch.
   Turning on auto-merge for the Developer's own feature PR is allowed: the rulesets still decide.
 - Deploy anywhere except the developer's own DEV alias; never the production alias. Validate (`--dry-run` /
   `deploy validate`) is allowed against DEV.
@@ -168,3 +181,67 @@ Open Story.
 
 [E2E-TEST-PLAN.md](E2E-TEST-PLAN.md): the "Case Escalation" use case (agents escalate a Case with a reason, it routes
 to a Tier 2 queue, the account owner is notified) through every row of section 2, on an SDO org.
+
+## 9. Off the happy path
+
+Every case has one owner and one way through. AI never gets a new power here: protected branches still change only
+by PR, AI still deploys only to the developer's DEV org, never starts a workflow, and people still approve.
+
+**Current sprint branch:** the repository variable `CURRENT_SPRINT` (Settings → Secrets and variables → Actions →
+Variables), set by a lead at rollover. Skills read it with `gh variable get CURRENT_SPRINT`; only when it is not set
+do they fall back to the newest `sprint/*` branch.
+
+**Building and review**
+
+| Scenario | What happens | Who |
+|---|---|---|
+| `scan` fails | `dev-fix <n>`: read the log, baseline, smallest fix, prove it, push. Stops after 3 failed attempts and reports | Developer + AI |
+| CodeRabbit requests changes | `dev-fix <n>`: each comment is checked, then fixed or answered with the reason | Developer + AI |
+| `dev-review-pr` finds a BLOCKER | `dev-fix <n>` before anyone approves. `SECOND LOOK: CHANGES` does not block auto-merge, so the human reviewer holds the approval | Developer |
+| Feature branch behind the sprint branch, or in conflict | `git merge origin/sprint/<name>` into the feature branch, resolve, verify again. No rebase of a shared branch | Developer + AI |
+| Two stories change the same files | The plan's Risks names it; whoever merges second merges the sprint branch in first | Developer |
+| Story blocked by another | `dev-start-story` stops until the Blocked by stories are Done | Scrum team |
+| Fork PR | `scan` gets no environment and fails without touching a secret. Contributors push a branch to the repo instead | — |
+
+**Design and stories**
+
+| Scenario | What happens | Who |
+|---|---|---|
+| Design changes after Approved | The Architect edits the page (`arch-design`, `record-decision`); its status goes back to Ready for review; a person approves it again; `arch-jira-push` updates open stories and adds new ones. Done stories are never edited: the change becomes a new story | Architect |
+| Open question with no answer | The page stays below Approved; no stories are created from it | Architect |
+
+**QA and the sprint**
+
+| Scenario | What happens | Who |
+|---|---|---|
+| QA finds a defect after the merge | A person moves the story back; the Developer branches `feature/<KEY>-fix-<n>` from the sprint branch, writes the regression test first, and opens a new PR | QA, Developer |
+| Sprint review starts | Unfinished PRs get auto-merge turned off (`gh pr merge <branch> --disable-auto`) or go back to draft, so nothing lands in the sprint branch after the walkthrough | Developer |
+| Story merged but failing QA at sprint review | A lead reverts it in the sprint branch (GitHub **Revert** on its PR, which opens a PR) before promoting, or holds the promotion. To bring the story back later, its fix PR starts by reverting that revert | Lead |
+| Sprint rollover | Right after `sprint/<name>` → `dev` merges, a lead creates `sprint/<next>` from `dev` and sets `CURRENT_SPRINT`. If the promotion is held, the lead creates `sprint/<next>` from the reviewed `sprint/<name>` head and opens a PR `dev` → `sprint/<next>` once the promotion merges | Lead |
+| Story not finished at sprint review | After rollover: `gh pr edit <n> --base sprint/<next>`, then merge `origin/sprint/<next>` into the feature branch and push (the push runs `scan` against the new base), then turn auto-merge back on | Developer |
+
+**Promotions and back-merges**
+
+| Scenario | What happens | Who |
+|---|---|---|
+| Promotion or back-merge PR has a conflict | Its head is a protected branch, so nobody can push a resolution to it. A lead (AI may help) creates `merge/<from>-into-<to>` from the head, merges the base into it, resolves, and opens that as the PR (merge commit, lead approval); the original PR is closed | Lead |
+| Promotion `scan` is red | Fix PR into the lowest ladder branch that has the problem (a feature PR into the sprint branch when it came from a story), then promote again | Developer, Lead |
+| Back-merge after any change made directly on a higher branch (hotfix, rollback) | Cascade down every branch that does not have it yet, one merge-commit PR each: `main` → `uat` → `sit` → `dev` → `sprint/<current>`. Skipping a level leaves the next promotion to conflict | Lead |
+
+**Environments and production**
+
+| Scenario | What happens | Who |
+|---|---|---|
+| Deploy fails after a merge | Fix the cause. Code: a fix PR. Environment: fix it, then a person uses **Run workflow** on `deploy.yml` for that branch. Never deploy by hand | Developer / admin |
+| `SFDX_AUTH_URL` expired, or the sandbox was refreshed | The admin regenerates the URL and replaces the environment secret in their own terminal (`circuit-bootstrap` B5), then **Run workflow** on `deploy.yml` to bring the sandbox back to its branch | Admin |
+| Production defect | `dev-start-story <KEY> --hotfix`: `hotfix/<KEY>-<slug>` from `main`, PR into `main` (scan against uat, CodeRabbit, lead approval, lead merges with a merge commit, production approval by a second person). Then the back-merge cascade. If `scan` fails on tests that exist only in uat's next release, the leads decide whether that blocks the hotfix | Developer, Leads |
+| Production deploy rejected or failed | `main` is now ahead of production, and the next merge into `main` would deploy the held release too. Either fix the cause and approve a re-run of that deployment, or revert the release on `main` (below). Until then, nothing else merges into `main` | Leads |
+| Roll back production | A lead uses GitHub **Revert** on the release PR into `main`; after approval `deploy.yml` deploys the previous versions. Then the back-merge cascade, so `uat`, `sit` and `dev` hold the revert too (otherwise the next release silently drops it). To re-release, the fix PR starts by reverting the revert. Components the bad release *added* stay in the org until a deletion removes them | Leads |
+| Deleting metadata | `deploy.yml` deploys source and never deletes. A story that deletes lists every component under Merge Danger; after each promotion a lead deletes them in that org (a `destructiveChanges.xml` with `sf project deploy start --manifest … --post-destructive-changes …`) and notes it on the story. In production this is the one manual deploy: a second lead reviews the manifest first. AI never runs it | Leads |
+| Only one lead available | Production needs a reviewer who did not trigger the deploy (`prevent_self_review`). Keep at least two people in `leads` | Admin |
+| Adding or removing a sandbox | Admin edits: `build.config.yml` → `environments`; the `on:` branch lists in `pr-checks.yml` and `deploy.yml` and the dispatch `if` in `deploy.yml`; the promotion ruleset `include`; the guard's `PROTECTED` list in `circuit-guard.mjs`; then creates the GitHub Environment with its branch policy and secret | Admin |
+
+**Merge methods keep one history:** feature PRs into a sprint branch are squashed (one commit per story);
+promotions, back-merges and hotfixes into a ladder branch use a merge commit (the promotion ruleset allows nothing
+else). Promotion checks are not "strict", so a promotion never needs "update branch", which would be a push to a
+protected branch.

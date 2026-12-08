@@ -147,10 +147,10 @@ test('pr-checks: triggers, fork handling, base-commit map, scan steps', () => {
   assert.match(jobs.scan, /persist-credentials: false/);
 });
 
-test('pr-checks: coderabbit job needs scan, feature/* only, once per head SHA, pull-requests: write', () => {
+test('pr-checks: coderabbit job needs scan, feature/* and hotfix/* only, once per head SHA, pull-requests: write', () => {
   const j = jobsOf(wf('pr-checks.yml')).coderabbit;
   assert.match(j, /needs: scan/);
-  assert.match(j, /startsWith\(github\.head_ref, 'feature\/'\)/);
+  assert.match(j, /startsWith\(github\.head_ref, 'feature\/'\) \|\| startsWith\(github\.head_ref, 'hotfix\/'\)/);
   assert.match(j, /head\.repo\.full_name == github\.repository/);
   assert.match(j, /permissions:\n\s+pull-requests: write/);
   assert.doesNotMatch(j, /contents: write|environment:/);
@@ -164,6 +164,11 @@ test('deploy: push to the ladder, environment from env-for-branch, concurrency p
   const text = wf('deploy.yml');
   const jobs = jobsOf(text);
   assert.match(text, /push:\n\s+branches: \["sprint\/\*\*", dev, sit, uat, main\]/);
+  assert.match(text, /^  workflow_dispatch:$/m);
+  // Run workflow only on a ladder branch, never a tag or a feature branch
+  assert.match(jobs.resolve, /github\.event_name == 'push' \|\| \(github\.ref_type == 'branch'/);
+  assert.match(jobs.resolve, /startsWith\(github\.ref_name, 'sprint\/'\)/);
+  assert.match(jobs.resolve, /github\.ref_name == 'main'\)\)/);
   assert.doesNotMatch(text, /pull_request/);
   assert.match(jobs.resolve, /env-for-branch\.mjs "\$GITHUB_REF_NAME"/);
   assert.match(jobs.deploy, /environment: \$\{\{ needs\.resolve\.outputs\.environment \}\}/);
@@ -190,6 +195,23 @@ test('rulesets: sprint/* and dev/sit/uat/main require scan and a PR; no force-pu
     assert.deepEqual(checks, ['scan']);
     assert.equal(rs.rules.find(r => r.type === 'pull_request').parameters.required_approving_review_count, 1);
   }
+  // promotions keep history (merge commits) and never need "update branch", which would push to a protected branch
+  const pp = promo.rules.find(r => r.type === 'pull_request').parameters;
+  assert.deepEqual(pp.allowed_merge_methods, ['merge']);
+  assert.equal(pp.require_last_push_approval, false);
+  assert.equal(promo.rules.find(r => r.type === 'required_status_checks').parameters.strict_required_status_checks_policy, false);
+  assert.deepEqual(sprint.rules.find(r => r.type === 'pull_request').parameters.allowed_merge_methods, ['squash', 'merge']);
+  // scan must come from GitHub Actions (nobody can post a fake status); a new branch is not blocked by a missing scan
+  for (const rs of [sprint, promo]) {
+    const p = rs.rules.find(r => r.type === 'required_status_checks').parameters;
+    assert.deepEqual(p.required_status_checks, [{ context: 'scan', integration_id: 15368 }], rs.name);
+    assert.equal(p.do_not_enforce_on_create, true, rs.name);
+  }
+  // only leads create sprint branches; the bypass sits on a ruleset that holds nothing but the creation rule
+  const create = JSON.parse(readFileSync(join(T, 'github', 'ruleset-sprint-create.json'), 'utf8'));
+  assert.deepEqual(create.conditions.ref_name.include, ['refs/heads/sprint/*']);
+  assert.deepEqual(create.rules, [{ type: 'creation' }]);
+  assert.deepEqual(create.bypass_actors, [{ actor_id: 'LEADS_TEAM_ID', actor_type: 'Team', bypass_mode: 'always' }]);
   const env = JSON.parse(readFileSync(join(T, 'github', 'environment-production.json'), 'utf8'));
   assert.equal(env.prevent_self_review, true);
   assert.equal(env.reviewers[0].type, 'Team');

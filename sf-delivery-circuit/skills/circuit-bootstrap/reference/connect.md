@@ -33,8 +33,11 @@ Docs: docs.github.com → Repositories → Rulesets; REST `POST /repos/{owner}/{
 - `templates/github/ruleset-sprint.json`: `refs/heads/sprint/*`, PR with 1 approval, required check `scan`
   (not strict, so auto-merge does not need every feature PR rebased), no force-push, no deletion.
 - `templates/github/ruleset-promotion.json`: `dev`, `sit`, `uat`, `main`, PR with 1 approval from `leads`
-  (`required_reviewers`, VERIFY), required check `scan` (strict), no force-push, no deletion.
-- The required check name is the job name `scan` from `pr-checks.yml`.
+  (`required_reviewers`, VERIFY), merge commits only, required check `scan` (not strict: a promotion head is a
+  protected branch, so "update branch" would be a push the ruleset rejects), no force-push, no deletion.
+- `templates/github/ruleset-sprint-create.json`: only the `leads` team may create `sprint/*` branches.
+- The required check name is the job name `scan` from `pr-checks.yml`, pinned to GitHub Actions
+  (`integration_id` 15368), and it is not enforced when a branch is created.
 
 ## CodeRabbit (B6)
 Docs: docs.coderabbit.ai.
